@@ -81,3 +81,10 @@ todavía a mantener BTC. Live bloqueado a la espera de tu aprobación.
 | 2026-11-10 | No cambié los umbrales de partida pese a que Jev nunca los alcanza | Son del dueño, y ajustarlos sobre la misma muestra sería sobreajuste |
 | 2026-11-10 | No usé subagentes | El trabajo no tenía partes paralelas que justificaran el costo |
 | 2026-11-10 | Las pruebas se escribieron junto al código, no estrictamente antes | Se anota para no afirmar un "test-first" que no fue literal |
+| 2026-12-06 | La dirección pasa a ser una pregunta de sí/no (`p_up`, esquema v2); el código deriva long/short/neutral | El dueño eligió la opción A. Con tres opciones, 0,80 era inalcanzable (máximo de Jev en `long`: 0,62) |
+| 2026-12-06 | `reflex_confidence` con dos opciones = `2·max − 1` | Es la fórmula de concentración que documenta Jev; un Noul no trae `confidence` aparte |
+| 2026-12-06 | En el replay, la pregunta vieja va en la misma llamada que la nueva | Compara ambas sobre las mismas velas sin pagar el doble de llamadas |
+| 2026-12-06 | Replay de 5 símbolos (BTC y los 4 finalistas de mayor capitalización) en unos 27 días | Kraken solo entrega las últimas 720 velas de 1 h; 5 símbolos son unas 3 300 llamadas, lo acordado con el dueño |
+| 2026-12-06 | Las seis tesis quedan invalidadas y sus niveles no se mueven | Las seis cerraron debajo de su nivel entre el 20 nov y el 4 dic; bajar el nivel sería reescribir una tesis fallida |
+| 2026-12-06 | Una tesis invalidada ya no revive si el precio vuelve a subir | Antes el código solo miraba el precio actual: una tesis rota podía volver a habilitar entradas sola |
+| 2026-12-06 | No cambié la regla de `crisis` del clasificador de régimen pese a quedarse corta | Ajustarla después de ver un solo dato sería sobreajuste; queda anotada como debilidad |
