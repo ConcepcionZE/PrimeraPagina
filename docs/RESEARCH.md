@@ -1,8 +1,104 @@
 # Investigación de mercado y finalistas
 
-**Datos tomados el 2026-11-10 a las 17:05 UTC.** Archivo fuente: `data/research/snapshot_2026-11-10T1705Z.json`
-(se regenera con `python -m reflexbot research`). Todo número de esta página sale de ese archivo o lleva su
-propia fuente y fecha. Lo que es estimación está marcado como estimación. Esto no es asesoría financiera.
+Esto no es asesoría financiera. Todo número sale del archivo de datos indicado o lleva su propia fuente y fecha.
+Se regenera con `python -m reflexbot research`.
+
+# Actualización del 2026-12-06 (vigente)
+
+**Datos tomados el 2026-12-06 a las 02:52 UTC.** Archivo: `data/research/snapshot_2026-12-06T0252Z.json`.
+Cierres diarios de los finalistas: Kraken, consultados el mismo día.
+
+## Lo primero
+- **Las seis tesis quedaron invalidadas.** Cada finalista cerró por debajo de su nivel de invalidación entre el
+  20 de noviembre y el 4 de diciembre. Hoy no hay ningún montaje largo vigente.
+- **No moví ningún nivel.** Bajar un nivel después de que se rompe convierte una tesis fallida en otra sin
+  evidencia nueva. Una tesis nueva necesita investigación nueva.
+- **El código ya lo aplica.** Una tesis invalidada bloquea entradas y cierra posiciones en ese símbolo, aunque el
+  precio vuelva a subir (`state_engine.py`; prueba `test_invalidated_thesis_stays_invalid_when_price_recovers`).
+  BTC no tiene tesis y sigue siendo elegible, solo si pasa la compuerta.
+- Hoy no hay montajes que cumplan el estándar del encargo (5 a 10). Prefiero cero a cinco forzados.
+
+## Régimen de mercado
+
+| Señal | 2026-11-10 | 2026-12-06 |
+|---|---|---|
+| BTC, último cierre diario (USDT) | 75 309,5 | 43 071,9 |
+| BTC vs media de 50 / 200 días | −5,05 % / −1,59 % | −35,24 % / −40,95 % |
+| BTC, 30 días / 90 días | −9,25 % / +18,40 % | −43,39 % / −46,39 % |
+| BTC, caída desde máximo de 1 año | −28,96 % | −55,57 % |
+| ETH, último cierre diario (USDT) | 2 134,04 | 1 329,37 (−40,62 % en 30 días) |
+| ETH/BTC, 30 días | −6,17 % | +4,90 % |
+| Dominancia BTC / ETH | 59,71 % / 10,04 % | 52,94 % / 10,05 % |
+| Capitalización total | 2,44 billones USD | 1,66 billones USD (−1,74 % en 24 h) |
+| Oferta de stablecoins | 292,0 mil M; −4,60 % en 30d | 278,0 mil M; −0,97 % en 7d; −4,48 % en 30d |
+| Funding perpetuos Kraken, anualizado (BTC / ETH / SOL) | +11,0 % / −15,2 % / −18,0 % | +5,47 % / +3,01 % / −10,29 % |
+| Interés abierto perpetuos Kraken (BTC / ETH / SOL) | 189 / 62 / 24 M USD | 105 / 42 / 14 M USD |
+
+Clasificación en código: **risk_off, puntuación −2**. La etiqueta se queda corta:
+- La regla de `crisis` pide BTC −25 % en 30 días **y** stablecoins −5 % en 30 días. BTC cumple (−43,39 %); las
+  stablecoins quedaron en −4,48 %, a 0,52 puntos.
+- La puntuación es menos negativa que el 10 de noviembre (−4) porque dos señales se leen como alcistas: ETH cayó
+  algo menos que BTC (+4,90 % en ETH/BTC) y el funding de BTC sigue positivo (+5,47 %). En una caída de este
+  tamaño eso no es fortaleza.
+- No cambié la regla después de ver el dato: sería ajustarla a una sola muestra. Queda anotado como debilidad en
+  `docs/REVIEW.md`. Esta etiqueta no mueve órdenes: el sistema usa el régimen que juzga Jev vela a vela y los
+  límites de riesgo en código.
+
+## Qué pasó (fuentes secundarias, con fecha)
+
+No verifiqué estas cifras contra fuentes primarias, y las fuentes no coinciden en precios exactos.
+
+- **20–21 de noviembre:** BTC marcó un mínimo cerca de 55 100 y devolvió todas las ganancias posteriores a las
+  elecciones de 2024 ([Crypto Briefing](https://cryptobriefing.com/bitcoin-falls-23-november-2026-bear-market/)).
+- **2–4 de diciembre:** la venta se atribuye al miedo a que la IA o la computación cuántica rompan la criptografía
+  de Bitcoin, tras un llamado de agencias de seguridad de EE. UU. a adoptar criptografía post-cuántica. Las
+  mismas fuentes dicen que la NSA no ve una amenaza inmediata y que no hay un ataque práctico demostrado
+  ([CoinDesk, 4 dic](https://www.coindesk.com/tech/2026/12/04/live-news-bitcoin-tests-usd50-000-as-openai-revenue-report-sparks-global-tech-selloff);
+  [IG](https://www.ig.com/uk/learn/crypto/bitcoin-crash-two-year-low-encryption-warning)).
+- **3 de diciembre:** salidas de unos 715,6 M USD de los ETF de BTC al contado, la mayor en un día desde mayo
+  ([Bleap](https://www.bleap.finance/blog/why-bitcoin-is-dropping-in-dec-03-2026)).
+- **4 de diciembre:** BTC perdió los 50 000 por primera vez desde 2024 ([CoinDesk](https://www.coindesk.com/tech/2026/12/04/live-news-bitcoin-tests-usd50-000-as-openai-revenue-report-sparks-global-tech-selloff)).
+- **5 de diciembre:** caída relámpago por debajo de 42 000; liquidaciones estimadas entre 2,4 y 3,8 mil M USD
+  ([Crypto Times](https://www.cryptotimes.io/2026/12/05/bitcoin-price-crash-btc-plunges-17-to-43k-as-quantum-panic-3-79b-liquidations-hit/);
+  [Bitcoin Foundation](https://bitcoinfoundation.org/news/bitcoin/futures-selling-fuels-bitcoins-14-drop-as-flash-crash-breaks-42k/)).
+- **Próximo evento:** decisión de la Reserva Federal el 9 de diciembre.
+
+Los cierres diarios de Kraken confirman la forma de la caída: BTC 75 309,5 (9 nov), 65 358,0 (15 nov),
+60 218,7 (21 nov), 52 829,6 (3 dic), 43 071,9 (5 dic).
+
+## Estado de los finalistas
+
+| Finalista | Nivel de invalidación | Primer cierre diario debajo | Último cierre (5 dic) | Distancia al nivel |
+|---|---|---|---|---|
+| SOL/USDT | 65,5 | 4 dic (57,62) | 56,66 | −13,5 % |
+| ETH/USDT | 1 615 | 4 dic (1 414,59) | 1 329,37 | −17,7 % |
+| BNB/USDT | 537 | 3 dic (519,56) | 423,22 | −21,2 % |
+| XMR/USDT | 444 | 27 nov (409,13) | 247,70 | −44,2 % |
+| AVAX/USDT | 6,55 | 20 nov (6,541) | 5,358 | −18,2 % |
+| LINK/USDT | 8,15 | 4 dic (7,618) | 7,281 | −10,7 % |
+
+Los seis quedan marcados `invalidated` en `config/finalists.json` y en `config/schemas/`.
+
+Lectura: los niveles hicieron su trabajo, que era marcar la tesis como rota. Lo que falló fue la selección: en
+una caída del 43 % del mercado entero, los seis largos "asimétricos" se invalidaron juntos porque estaban
+expuestos al mismo factor, el mercado. Repartir entre altcoins no diversificó nada.
+
+## Qué haría falta para volver a investigar largos
+
+Son criterios para empezar una investigación nueva, no predicciones ni señales de compra:
+1. **Liquidez:** la oferta de stablecoins deja de caer a 30 días.
+2. **Fin de la venta forzada:** varias semanas sin nuevas cascadas de liquidación grandes, con funding e interés
+   abierto estables.
+3. **Precio:** BTC cierra por encima de su media de 50 días (hoy está 35 % por debajo).
+4. **Narrativa:** el tema cuántico pierde fuerza o recibe una respuesta concreta del lado del desarrollo de
+   Bitcoin.
+
+Hasta entonces el sistema solo puede considerar BTC, y solo si la compuerta lo deja pasar.
+
+# Lectura del 2026-11-10 (histórica, ya no vigente)
+
+**Datos tomados el 2026-11-10 a las 17:05 UTC.** Archivo fuente: `data/research/snapshot_2026-11-10T1705Z.json`.
+Se conserva para dejar registro de qué se pensó y por qué falló. Ninguna tesis de esta sección está vigente.
 
 ## Lo primero
 - El régimen es **risk-off**. Nada en esta lista es una compra hoy; son montajes condicionales que la

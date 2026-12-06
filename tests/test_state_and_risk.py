@@ -23,6 +23,15 @@ def test_snapshot_is_compact_and_numeric(candles, account):
     assert snap["open_pos"] == 0 and snap["exposure_pct"] == 0.0
 
 
+def test_invalidated_thesis_stays_invalid_when_price_recovers(candles, account):
+    as_of = candles[-1].ts + H
+    thesis = {"bias": "long", "invalid_below": 50.0, "status": "invalidated"}
+    snap = build_snapshot("BTC/USDT", "1h", candles, as_of, account, None, thesis)
+    assert candles[-1].c > 50.0                                  # price is back above the level...
+    assert snap["thesis"]["above_invalidation"] is False         # ...but the thesis does not come back by itself
+    assert snap["thesis"]["status"] == "invalidated"
+
+
 def test_snapshot_rejects_future_candle(candles, account):
     as_of = candles[-2].ts + H          # the last candle closes after as_of
     with pytest.raises(CausalityError):

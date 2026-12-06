@@ -1,11 +1,13 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "symbol": "AVAX/USDT",
   "thesis": {
     "bias": "long",
     "invalid_below": 6.55,
     "summary": "94% below its all-time high at 6.0x mcap/TVL with all fees burned and fee run-rate rising (7d at 1.13x of 30d). Lowest-conviction finalist.",
-    "invalidation": "Active addresses stay under 100k/day (now 44k vs 374k 1-year average) for another 30 days, or fees turn down, or price closes below 6.55."
+    "invalidation": "Active addresses stay under 100k/day (now 44k vs 374k 1-year average) for another 30 days, or fees turn down, or price closes below 6.55.",
+    "status": "invalidated",
+    "invalidated_on": "2026-11-20"
   },
   "questions": {
     "regime": {
@@ -19,12 +21,11 @@
       }
     },
     "direction": {
-      "type": "choice",
-      "instructions": "Over the next 12 candles, which direction is this asset's price more likely to take?",
+      "type": "noul",
+      "instructions": "Will this asset's close 12 candles after the snapshot time `t` be higher than `px`?",
       "criteria": {
-        "long": "Price more likely to be higher",
-        "short": "Price more likely to be lower",
-        "neutral": "No usable edge either way"
+        "true": "The close 12 candles later is above the current price px",
+        "false": "The close 12 candles later is at or below the current price px"
       }
     },
     "setup_quality": {
@@ -63,6 +64,7 @@
       "short",
       "neutral"
     ],
+    "direction_rule": "long if p_up > 0.5, short if p_up < 0.5, neutral if p_up == 0.5",
     "toxic_flow": "number in [0,1] or null",
     "setup_quality": [
       0,

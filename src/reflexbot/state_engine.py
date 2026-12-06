@@ -226,6 +226,11 @@ def build_snapshot(
             "invalid_below": thesis.get("invalid_below"),
             "above_invalidation": bool(last > thesis["invalid_below"]) if thesis.get("invalid_below") else None,
         }
+        # Invalidation is final: a thesis whose level broke does not revive when price
+        # bounces back. Only new research (a new thesis) can make the symbol eligible again.
+        if thesis.get("status") == "invalidated":
+            snap["thesis"]["status"] = "invalidated"
+            snap["thesis"]["above_invalidation"] = False
     n = estimate_tokens(snap)
     if n >= MAX_SNAPSHOT_TOKENS:
         raise ValueError(f"snapshot is {n} tokens (estimate), limit is {MAX_SNAPSHOT_TOKENS}")

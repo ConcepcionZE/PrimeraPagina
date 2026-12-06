@@ -1,11 +1,13 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "symbol": "XMR/USDT",
   "thesis": {
     "bias": "long",
     "invalid_below": 444.0,
     "summary": "Only asset in the universe up over 30d (+3.5%) and 1y (+39.6%); pure relative-strength and privacy-demand setup with no fee-based valuation.",
-    "invalidation": "Kraken delists XMR/USDT or restricts it for the account's region, or 30d relative strength vs BTC turns negative, or price closes below 444."
+    "invalidation": "Kraken delists XMR/USDT or restricts it for the account's region, or 30d relative strength vs BTC turns negative, or price closes below 444.",
+    "status": "invalidated",
+    "invalidated_on": "2026-11-27"
   },
   "questions": {
     "regime": {
@@ -19,12 +21,11 @@
       }
     },
     "direction": {
-      "type": "choice",
-      "instructions": "Over the next 12 candles, which direction is this asset's price more likely to take?",
+      "type": "noul",
+      "instructions": "Will this asset's close 12 candles after the snapshot time `t` be higher than `px`?",
       "criteria": {
-        "long": "Price more likely to be higher",
-        "short": "Price more likely to be lower",
-        "neutral": "No usable edge either way"
+        "true": "The close 12 candles later is above the current price px",
+        "false": "The close 12 candles later is at or below the current price px"
       }
     },
     "setup_quality": {
@@ -63,6 +64,7 @@
       "short",
       "neutral"
     ],
+    "direction_rule": "long if p_up > 0.5, short if p_up < 0.5, neutral if p_up == 0.5",
     "toxic_flow": "number in [0,1] or null",
     "setup_quality": [
       0,

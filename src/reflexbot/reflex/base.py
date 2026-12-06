@@ -59,3 +59,20 @@ def concentration(probs: dict[str, float]) -> float:
     if n < 2:
         return 1.0
     return max(0.0, min(1.0, (n * max(probs.values()) - 1) / (n - 1)))
+
+
+def direction_from_p_up(p_up: float) -> tuple[str, float, float]:
+    """Map the yes/no answer "is the close 12 candles ahead higher?" to the typed direction.
+
+    Returns (direction, direction_confidence, reflex_confidence):
+      direction            long if p_up > 0.5, short if p_up < 0.5, neutral at exactly 0.5
+      direction_confidence probability of the chosen side: max(p_up, 1 - p_up)
+      reflex_confidence    the same concentration formula with n = 2: 2 * max - 1
+    With two outcomes the gate's p > 0.80 and the pause line of 0.60 coincide.
+    """
+    p = float(p_up)
+    if not (0.0 <= p <= 1.0):  # also rejects NaN
+        raise ValueError(f"p_up must be in [0, 1], got {p_up!r}")
+    direction = "long" if p > 0.5 else "short" if p < 0.5 else "neutral"
+    side = max(p, 1.0 - p)
+    return direction, side, concentration({"up": p, "down": 1.0 - p})

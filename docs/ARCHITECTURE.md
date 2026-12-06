@@ -68,10 +68,18 @@ journal (SQLite) ──► nightly (revisión, Brier, propuesta versionada)
 
 1. **El `risk_state` efectivo es el peor entre el del modelo y el del código.** El modelo opina; el código
    calcula el suyo con los números reales de la cuenta. Así un modelo optimista nunca relaja un límite.
-2. **`direction_confidence` es la probabilidad del modelo para la dirección elegida**, no la estadística
-   `confidence` de Jev. La documentación de Jev aclara que su `confidence` mide concentración, no
-   probabilidad de acierto. La concentración se guarda aparte como `reflex_confidence` y es la que dispara
-   la pausa por debajo de 0.60.
+2. **La dirección es una pregunta de sí/no (esquema v2, desde el 2026-12-06).** Se pregunta "¿el cierre 12
+   velas después será mayor que `px`?" y el modelo devuelve `p_up`. El código decide el resto
+   (`reflex/base.py: direction_from_p_up`):
+   - `direction`: `long` si `p_up > 0.5`, `short` si `p_up < 0.5`, `neutral` si es exactamente 0.5.
+   - `direction_confidence`: la probabilidad del lado elegido, `max(p_up, 1 − p_up)`.
+   - `reflex_confidence`: la fórmula de concentración de Jev con dos opciones, `2·max − 1`. Dispara la pausa
+     por debajo de 0.60.
+
+   Con dos opciones, exigir más de 0.80 a la dirección equivale a exigir más de 0.60 de concentración, así que
+   la compuerta y la pausa quedan alineadas. En la v1 la pregunta tenía tres opciones (long/short/neutral) y
+   0.80 resultó inalcanzable: el máximo de Jev en `long` fue 0.62 en 3 143 respuestas. Un Noul de Jev no trae
+   un campo `confidence` aparte; su único número ya es la probabilidad (docs.typesafe.ai, página Noul).
 3. **`toxic_flow` es `null` sin libro de órdenes.** En backtests no hay libro histórico, así que la pregunta
    no se hace y el campo queda nulo, en vez de inventar un valor.
 4. **Spot: `short` nunca abre posición.** Solo sirve para cerrar un largo. El tope de 2x del dueño queda

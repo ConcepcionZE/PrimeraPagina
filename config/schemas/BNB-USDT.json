@@ -1,11 +1,13 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "symbol": "BNB/USDT",
   "thesis": {
     "bias": "long",
     "invalid_below": 537.0,
     "summary": "Relative strength in a falling market (-11% in 30d vs -20% to -27% for peers), active addresses 74% above 1-year average, quarterly burn retired 1.65M BNB on 2026-10-19.",
-    "invalidation": "Loses relative strength vs BTC over 30d, Binance-specific regulatory or solvency event, or price closes below 537."
+    "invalidation": "Loses relative strength vs BTC over 30d, Binance-specific regulatory or solvency event, or price closes below 537.",
+    "status": "invalidated",
+    "invalidated_on": "2026-12-03"
   },
   "questions": {
     "regime": {
@@ -19,12 +21,11 @@
       }
     },
     "direction": {
-      "type": "choice",
-      "instructions": "Over the next 12 candles, which direction is this asset's price more likely to take?",
+      "type": "noul",
+      "instructions": "Will this asset's close 12 candles after the snapshot time `t` be higher than `px`?",
       "criteria": {
-        "long": "Price more likely to be higher",
-        "short": "Price more likely to be lower",
-        "neutral": "No usable edge either way"
+        "true": "The close 12 candles later is above the current price px",
+        "false": "The close 12 candles later is at or below the current price px"
       }
     },
     "setup_quality": {
@@ -63,6 +64,7 @@
       "short",
       "neutral"
     ],
+    "direction_rule": "long if p_up > 0.5, short if p_up < 0.5, neutral if p_up == 0.5",
     "toxic_flow": "number in [0,1] or null",
     "setup_quality": [
       0,

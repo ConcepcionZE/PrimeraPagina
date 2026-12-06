@@ -1,11 +1,13 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "symbol": "SOL/USDT",
   "thesis": {
     "bias": "long",
     "invalid_below": 65.5,
     "summary": "Cheapest large L1 on fees: market cap is 227x annualized fees vs 1011x for ETH; daily active addresses above their 1-year average.",
-    "invalidation": "Fees 30d run-rate falls below half of today's, or active addresses drop below 1.5M/day, or price closes below 65.5."
+    "invalidation": "Fees 30d run-rate falls below half of today's, or active addresses drop below 1.5M/day, or price closes below 65.5.",
+    "status": "invalidated",
+    "invalidated_on": "2026-12-04"
   },
   "questions": {
     "regime": {
@@ -19,12 +21,11 @@
       }
     },
     "direction": {
-      "type": "choice",
-      "instructions": "Over the next 12 candles, which direction is this asset's price more likely to take?",
+      "type": "noul",
+      "instructions": "Will this asset's close 12 candles after the snapshot time `t` be higher than `px`?",
       "criteria": {
-        "long": "Price more likely to be higher",
-        "short": "Price more likely to be lower",
-        "neutral": "No usable edge either way"
+        "true": "The close 12 candles later is above the current price px",
+        "false": "The close 12 candles later is at or below the current price px"
       }
     },
     "setup_quality": {
@@ -63,6 +64,7 @@
       "short",
       "neutral"
     ],
+    "direction_rule": "long if p_up > 0.5, short if p_up < 0.5, neutral if p_up == 0.5",
     "toxic_flow": "number in [0,1] or null",
     "setup_quality": [
       0,

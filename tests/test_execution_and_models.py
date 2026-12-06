@@ -9,18 +9,18 @@ from reflexbot.alerts import Alerter
 from reflexbot.calibration import Calibrator, brier_score, direction_outcome, reliability
 from reflexbot.exchange.paper import CostModel, OrderRejected, PaperBroker, reconcile
 from reflexbot.live_gate import APPROVAL_PHRASE, LiveNotApproved, live_status, require_live_approval
-from reflexbot.reflex.base import ReflexError, concentration, timed_decide
+from reflexbot.reflex.base import ReflexError, concentration, direction_from_p_up, timed_decide
 from reflexbot.reflex.haiku import HaikuReflex, parse_haiku
 from reflexbot.reflex.jev import JevReflex, parse_jev
 from reflexbot.reflex.rules import RuleReflex
-from reflexbot.reflex.schema import DECISION_JSON_SCHEMA, compile_schema, load_thesis, questions_for, write_schemas
+from reflexbot.reflex.schema import (DECISION_JSON_SCHEMA, LEGACY_DIRECTION_QUESTION, SCHEMA_VERSION, compile_schema,
+                                     load_thesis, questions_for, write_schemas)
 from reflexbot.types import ReflexDecision
 
 JEV_OK = {"model": "jev-1.14.0", "answers": {
     "regime": {"type": "choice", "choice": "trending", "confidence": 0.71,
                "probabilities": {"trending": 0.78, "mean_reverting": 0.1, "high_vol": 0.11, "crisis": 0.01}},
-    "direction": {"type": "choice", "choice": "short", "confidence": 0.83,
-                  "probabilities": {"long": 0.04, "short": 0.89, "neutral": 0.07}},
+    "direction": {"type": "noul", "noul": 0.11},
     "setup_quality": {"type": "score", "score": 1.01, "confidence": 0.77,
                       "probabilities": {"0": 0.11, "1": 0.78, "2": 0.1, "3": 0.01}},
     "risk_state": {"type": "choice", "choice": "safe", "confidence": 0.9,
@@ -106,14 +106,47 @@ def test_reconciliation_detects_mismatch():
 def test_parse_jev_real_response_shape():
     d = parse_jev(JEV_OK, has_book=True)
     assert (d.regime, d.direction, d.setup_quality, d.risk_state) == ("trending", "short", 1, "safe")
-    assert d.direction_confidence == 0.89 and d.reflex_confidence == 0.83 and d.toxic_flow == 0.53
+    # p_up 0.11 -> short with p(down) 0.89; binary concentration 2*0.89 - 1 = 0.78
+    assert d.direction_confidence == pytest.approx(0.89) and d.reflex_confidence == pytest.approx(0.78)
+    assert d.toxic_flow == 0.53
     assert parse_jev(JEV_OK, has_book=False).toxic_flow is None
+
+
+def test_direction_from_p_up_is_symmetric_and_typed():
+    d, c, r = direction_from_p_up(0.9)
+    assert d == "long" and c == pytest.approx(0.9) and r == pytest.approx(0.8)
+    d, c, r = direction_from_p_up(0.1)
+    assert d == "short" and c == pytest.approx(0.9) and r == pytest.approx(0.8)
+    d, c, r = direction_from_p_up(0.5)
+    assert d == "neutral" and c == pytest.approx(0.5) and r == pytest.approx(0.0)
+    for bad in (-0.01, 1.01, float("nan")):
+        with pytest.raises(ValueError):
+            direction_from_p_up(bad)
+
+
+def test_binary_gate_threshold_and_pause_line_up():
+    # On a yes/no question, p > 0.80 implies concentration > 0.60: a call strong enough to enter
+    # is never also flagged as low confidence.
+    _, c, r = direction_from_p_up(0.81)
+    assert c > 0.80 and r > 0.60
+    _, c, r = direction_from_p_up(0.79)
+    assert c < 0.80 and r < 0.60
+
+
+def test_jev_direction_question_is_yes_no():
+    q = questions_for({"imbalance": None})["direction"]
+    assert q["type"] == "noul" and set(q["criteria"]) == {"true", "false"}
+    assert SCHEMA_VERSION == "2"
 
 
 def test_jev_rejects_out_of_schema_and_http_errors():
     bad = json.loads(json.dumps(JEV_OK))
-    bad["answers"]["direction"]["choice"] = "sideways"
-    with pytest.raises(Exception):
+    bad["answers"]["direction"] = {"type": "choice", "choice": "long", "confidence": 0.9,
+                                   "probabilities": {"long": 0.95, "short": 0.03, "neutral": 0.02}}
+    with pytest.raises(ReflexError):                 # an old three-way answer is not accepted
+        parse_jev(bad, True)
+    bad["answers"]["direction"] = {"type": "noul", "noul": 1.4}
+    with pytest.raises(ReflexError):
         parse_jev(bad, True)
     with pytest.raises(ReflexError):
         parse_jev({"answers": {}}, True)
@@ -151,22 +184,49 @@ def test_jev_request_shape_and_no_toxic_question_without_book():
     assert sent["headers"]["Authorization"].startswith("Bearer ")
 
 
-def test_parse_haiku_and_direction_follows_probabilities():
-    d = parse_haiku({"regime": "trending", "direction": "short", "p_long": 0.7, "p_short": 0.2, "p_neutral": 0.1,
-                     "toxic_flow": None, "setup_quality": 3, "risk_state": "safe"})
+def test_jev_can_ask_the_old_question_alongside_for_comparison():
+    sent = {}
+    legacy = {"type": "choice", "choice": "neutral", "confidence": 0.2,
+              "probabilities": {"long": 0.3, "short": 0.3, "neutral": 0.4}}
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            out = json.loads(json.dumps(JEV_OK))
+            out["answers"]["direction_v1"] = legacy
+            return out
+
+    class Sess:
+        def post(self, url, json=None, timeout=None, headers=None):
+            sent.update(body=json)
+            return Resp()
+
+    j = JevReflex(session=Sess(), extra_questions={"direction_v1": LEGACY_DIRECTION_QUESTION})
+    d = j.decide({"imbalance": None})
+    assert sent["body"]["questions"]["direction_v1"]["type"] == "choice"
+    assert sent["body"]["questions"]["direction"]["type"] == "noul"
+    assert d.direction == "short"                                   # the decision uses only the new question
+    assert j.last_extra == {"direction_v1": legacy}
+
+
+def test_parse_haiku_and_direction_follows_probability():
+    d = parse_haiku({"regime": "trending", "p_up": 0.7, "toxic_flow": None, "setup_quality": 3, "risk_state": "safe"})
     assert d.direction == "long" and d.direction_confidence == pytest.approx(0.7) and d.toxic_flow is None
-    assert d.reflex_confidence == pytest.approx((3 * 0.7 - 1) / 2)
+    assert d.reflex_confidence == pytest.approx(0.4)
     with pytest.raises(ReflexError):
         parse_haiku({"regime": "trending"})
+    with pytest.raises(ReflexError):
+        parse_haiku({"regime": "trending", "p_up": 2.0, "toxic_flow": None, "setup_quality": 1, "risk_state": "safe"})
     assert DECISION_JSON_SCHEMA["additionalProperties"] is False
+    assert "p_up" in DECISION_JSON_SCHEMA["required"] and "direction" not in DECISION_JSON_SCHEMA["properties"]
 
 
 def test_haiku_adapter_sends_low_effort_structured_request():
     seen = {}
 
     class Block:
-        type, text = "text", json.dumps({"regime": "mean_reverting", "direction": "neutral", "p_long": 0.3,
-                                         "p_short": 0.3, "p_neutral": 0.4, "toxic_flow": 0.4,
+        type, text = "text", json.dumps({"regime": "mean_reverting", "p_up": 0.5, "toxic_flow": 0.4,
                                          "setup_quality": 0, "risk_state": "safe"})
 
     class Msgs:
@@ -228,7 +288,10 @@ def test_schema_compiles_per_finalist(tmp_path):
     assert set(sch["questions"]) == {"regime", "direction", "setup_quality", "risk_state", "toxic_flow"}
     write_schemas([fin], str(tmp_path))
     assert load_thesis(str(tmp_path), "ETH/USDT")["invalid_below"] == 1500.0
+    assert load_thesis(str(tmp_path), "ETH/USDT")["status"] == "active"
     assert load_thesis(str(tmp_path), "XRP/USDT") is None
+    write_schemas([{**fin, "status": "invalidated", "invalidated_on": "2026-12-04"}], str(tmp_path))
+    assert load_thesis(str(tmp_path), "ETH/USDT")["status"] == "invalidated"
 
 
 # ---------------- calibration ----------------

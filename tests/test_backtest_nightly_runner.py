@@ -319,3 +319,83 @@ def test_headline_never_calls_a_flat_strategy_a_win():
     rep = walk_forward(data, "1h", lambda rp: Always(_dec("neutral", 0.4, 0)), Policy(), {}, 120, 60)
     assert rep.strategy.total_return > rep.benchmark.total_return
     assert rep.headline().startswith("NO TRADES") and "not evidence of an edge" in rep.headline()
+
+
+# ---------------- model replay command (yes/no direction, schema v2) ----------------
+
+def _fake_jev_session(calls):
+    cycle = [0.9, 0.3, 0.6, 0.1]
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, p):
+            self.p = p
+
+        def json(self):
+            return {"model": "jev-test", "answers": {
+                "regime": {"type": "choice", "choice": "trending", "confidence": 0.7,
+                           "probabilities": {"trending": 0.8, "mean_reverting": 0.1, "high_vol": 0.05, "crisis": 0.05}},
+                "direction": {"type": "noul", "noul": self.p},
+                "setup_quality": {"type": "score", "score": 2.0, "confidence": 0.6,
+                                  "probabilities": {"0": 0.1, "1": 0.1, "2": 0.7, "3": 0.1}},
+                "risk_state": {"type": "choice", "choice": "safe", "confidence": 0.9,
+                               "probabilities": {"safe": 0.95, "near_limit": 0.03, "reduce": 0.02}},
+                "direction_v1": {"type": "choice", "choice": "neutral", "confidence": 0.1,
+                                 "probabilities": {"long": 0.3, "short": 0.3, "neutral": 0.4}}}}
+
+    class Sess:
+        def post(self, url, json=None, timeout=None, headers=None):
+            calls.append(json)
+            return Resp(cycle[len(calls) % len(cycle)])
+
+    return Sess
+
+
+def test_model_backtest_replays_new_and_old_question_on_same_candles(tmp_path, monkeypatch):
+    import argparse
+    import datetime as dt
+    import os
+    import shutil
+
+    from reflexbot import cli
+
+    t0 = int(dt.datetime(2026, 11, 1, tzinfo=dt.timezone.utc).timestamp() * 1000)
+    data = {"BTC/USDT": make_candles(130, t0=t0, seed=1), "ETH/USDT": make_candles(130, t0=t0, seed=2)}
+    monkeypatch.setattr(cli, "_fetch", lambda s, symbols, tf: {k: data[k] for k in symbols})
+    calls = []
+    monkeypatch.setattr("reflexbot.reflex.jev.requests.Session", _fake_jev_session(calls))
+    s = Settings()
+    s.data_dir, s.symbols = str(tmp_path), ["BTC/USDT", "ETH/USDT"]
+    s.policy_dir = str(tmp_path / "policies")
+    shutil.copytree("config/policies", s.policy_dir)
+    out_path = str(tmp_path / "out.json")
+    a = argparse.Namespace(provider="jev", tf="1h", symbols=None, deadline_ms=5000.0, out=out_path,
+                           compare_legacy=True)
+
+    assert cli.cmd_model_backtest(a, s) == 0
+    out = json.load(open(out_path))
+    old = out["legacy_three_way_same_candles"]
+    assert out["question"].startswith("direction as yes/no") and isinstance(old, dict)
+    assert out["decisions"] == old["decisions"] > 0 and out["period"] == old["period"]
+    assert out["direction_counts"]["long"] > 0 and old["direction_counts"] == {"long": 0, "short": 0,
+                                                                               "neutral": old["decisions"]}
+    assert all(c["questions"]["direction"]["type"] == "noul" and "direction_v1" in c["questions"] for c in calls)
+    assert os.path.exists(tmp_path / "model_cache_jev_1h_q2.json")
+    assert os.path.exists(tmp_path / "model_cache_jev_1h_q2_legacy.json")
+
+    n = len(calls)
+    assert cli.cmd_model_backtest(a, s) == 0 and len(calls) == n      # second run comes from the cache
+
+
+def test_legacy_replay_swaps_only_the_direction_fields():
+    from reflexbot.cli import _legacy_decisions
+
+    v2 = ReflexDecision(regime="trending", direction="short", direction_confidence=0.89, reflex_confidence=0.78,
+                        setup_quality=1, risk_state="safe").model_dump()
+    old = {"choice": "long", "confidence": 0.4, "probabilities": {"long": 0.6, "short": 0.3, "neutral": 0.1}}
+    out = _legacy_decisions({"BTC/USDT|100": v2, "ETH/USDT|100": v2}, {"BTC/USDT|100": old, "ETH/USDT|100": None})
+    assert set(out) == {("BTC/USDT", 100)}
+    d = out[("BTC/USDT", 100)]
+    assert (d["direction"], d["direction_confidence"], d["reflex_confidence"]) == ("long", 0.6, 0.4)
+    assert (d["regime"], d["setup_quality"], d["risk_state"]) == ("trending", 1, "safe")

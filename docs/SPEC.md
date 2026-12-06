@@ -30,6 +30,8 @@ El código es dueño de todo umbral, tamaño, orden y efecto secundario. El REFL
    3 posiciones abiertas, 2x de apalancamiento, kill switch al 15 % de drawdown. Se revisa antes de cada orden.
    Ningún modelo puede saltársela y ninguna llamada a un modelo es necesaria para frenar una orden.
 3. **Compuerta**: entra solo si `setup_quality >= 2`, `direction_confidence > 0.80` y `risk_state == safe`.
+   Desde el esquema v2 (2026-12-06) la dirección se pregunta como sí/no (`p_up`) y el código deriva
+   long/short/neutral; el tipo de salida del REFLEX no cambia (ver `docs/ARCHITECTURE.md`).
    Tamaño por Kelly fraccional sobre probabilidad calibrada, máximo un cuarto de Kelly.
    Si la confianza del REFLEX baja de 0.60 o el régimen es `crisis`: pausa riesgo nuevo y avisa al dueño.
 4. **Latencia**: se mide en cada decisión; si una decisión llega tarde, esa vela se salta.

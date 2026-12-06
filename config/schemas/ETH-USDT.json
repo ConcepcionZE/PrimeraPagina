@@ -1,11 +1,13 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "symbol": "ETH/USDT",
   "thesis": {
     "bias": "long",
     "invalid_below": 1615.0,
     "summary": "Deepest DeFi base (40.9B TVL, 6.0x mcap/TVL), 40% off its 1-year high; Glamsterdam upgrade targeted for Q4 2026 with no mainnet date.",
-    "invalidation": "Fee run-rate keeps falling (7d already 0.54x of 30d) for another month, or Glamsterdam slips into 2027, or price closes below 1615."
+    "invalidation": "Fee run-rate keeps falling (7d already 0.54x of 30d) for another month, or Glamsterdam slips into 2027, or price closes below 1615.",
+    "status": "invalidated",
+    "invalidated_on": "2026-12-04"
   },
   "questions": {
     "regime": {
@@ -19,12 +21,11 @@
       }
     },
     "direction": {
-      "type": "choice",
-      "instructions": "Over the next 12 candles, which direction is this asset's price more likely to take?",
+      "type": "noul",
+      "instructions": "Will this asset's close 12 candles after the snapshot time `t` be higher than `px`?",
       "criteria": {
-        "long": "Price more likely to be higher",
-        "short": "Price more likely to be lower",
-        "neutral": "No usable edge either way"
+        "true": "The close 12 candles later is above the current price px",
+        "false": "The close 12 candles later is at or below the current price px"
       }
     },
     "setup_quality": {
@@ -63,6 +64,7 @@
       "short",
       "neutral"
     ],
+    "direction_rule": "long if p_up > 0.5, short if p_up < 0.5, neutral if p_up == 0.5",
     "toxic_flow": "number in [0,1] or null",
     "setup_quality": [
       0,

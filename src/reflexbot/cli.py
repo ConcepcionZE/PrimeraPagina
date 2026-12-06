@@ -67,12 +67,61 @@ def cmd_backtest(a, s):
     return 0
 
 
+def _replay_summary(r, b, policy) -> dict:
+    """Headline first: does the replayed strategy beat holding BTC after costs?"""
+    from .calibration import brier_score, reliability
+
+    scored = [d for d in r.decisions if d["outcome"] is not None]
+    ps, ys = [d["p"] for d in scored], [d["outcome"] for d in scored]
+    longs = [d for d in r.decisions if d["direction"] == "long"]
+    out = {"period": [dt.datetime.fromtimestamp(r.start_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                      dt.datetime.fromtimestamp(r.end_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M")],
+           "beats_btc_hold": r.total_return > b.total_return,
+           "strategy": r.summary(), "btc_hold": b.summary(),
+           "decisions": len(r.decisions), "scored_directional": len(scored),
+           "brier": round(brier_score(ps, ys), 4) if scored else None,
+           "hit_rate": round(sum(ys) / len(ys), 3) if scored else None,
+           "reliability": reliability(ps, ys) if scored else [],
+           "direction_counts": {k: sum(1 for d in r.decisions if d["direction"] == k) for k in ("long", "short", "neutral")},
+           "max_p_long": round(max((d["p"] for d in longs), default=0.0), 3),
+           "long_calls_above_entry_threshold": sum(1 for d in longs if d["p_cal"] > policy.min_direction_confidence),
+           "entries": sum(1 for d in r.decisions if d["action"] == "enter_long")}
+    if not r.trades:
+        out["beats_btc_hold"] = None
+        out["headline"] = (f"NO TRADES: the model never passed the gate, so the strategy stayed flat (0.00%) while "
+                           f"BTC hold returned {b.total_return*100:+.2f}%. Being flat is not evidence of an edge.")
+    else:
+        verdict = "BEATS" if out["beats_btc_hold"] else "DOES NOT BEAT"
+        out["headline"] = (f"{verdict} holding BTC after costs: {r.total_return*100:+.2f}% vs "
+                           f"{b.total_return*100:+.2f}% ({len(r.trades)} trades)")
+    if out["brier"] is not None:
+        out["calibration_note"] = ("Brier above 0.25 means the direction probabilities were less accurate than "
+                                   "always saying 50%." if out["brier"] > 0.25 else
+                                   "Brier below 0.25: better than always saying 50% on this sample.")
+    return out
+
+
+def _legacy_decisions(cache: dict, legacy: dict) -> dict:
+    """Same candles, same other answers, but direction from the old three-way question."""
+    out = {}
+    for key, v in cache.items():
+        old = legacy.get(key)
+        try:
+            choice, probs = old["choice"], old["probabilities"]
+            out[(key.split("|")[0], int(key.split("|")[1]))] = {
+                **v, "direction": choice, "direction_confidence": float(probs[choice]),
+                "reflex_confidence": float(old["confidence"])}
+        except (TypeError, KeyError, ValueError):
+            continue
+    return out
+
+
 def cmd_model_backtest(a, s):
     """Replay a decision model on post-cutoff candles only. Model answers are cached on disk."""
     from .backtest import assert_after_cutoff, buy_and_hold, run_backtest
-    from .calibration import brier_score, reliability
     from .nightly import ReplayReflex
     from .reflex.base import MODEL_CUTOFFS, timed_decide
+    from .reflex.schema import LEGACY_DIRECTION_QUESTION, SCHEMA_VERSION
     from .state_engine import MIN_BARS, TF_MS, build_snapshot
     from .types import AccountView
 
@@ -87,15 +136,32 @@ def cmd_model_backtest(a, s):
     start = max(MIN_BARS, next(i for i, c in enumerate(ref) if c.ts + tf_ms >= cutoff_ms))
     end = len(ref)
     assert_after_cutoff(a.provider, ref[start].ts + tf_ms)
-    cache_path = os.path.join(s.data_dir, f"model_cache_{a.provider}_{a.tf}.json")
+    # Answers are cached per question-set version: v1 answers must never replay as v2.
+    stem = os.path.join(s.data_dir, f"model_cache_{a.provider}_{a.tf}_q{SCHEMA_VERSION}")
+    cache_path, legacy_path = stem + ".json", stem + "_legacy.json"
     cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
-    reflex = make_reflex(a.provider, s.reflex_model if a.provider == "jev" else None)
+    legacy = json.load(open(legacy_path)) if os.path.exists(legacy_path) else {}
+    if a.compare_legacy:
+        if a.provider != "jev":
+            print("--compare-legacy is only implemented for jev")
+            return 2
+        from .reflex.jev import JevReflex
+        reflex = JevReflex(s.reflex_model, extra_questions={"direction_v1": LEGACY_DIRECTION_QUESTION})
+    else:
+        reflex = make_reflex(a.provider, s.reflex_model if a.provider == "jev" else None)
     flat = AccountView(s.paper_balance, s.paper_balance, s.paper_balance, s.paper_balance)
+
+    def save():
+        os.makedirs(s.data_dir, exist_ok=True)
+        json.dump(cache, open(cache_path, "w"))
+        if a.compare_legacy:
+            json.dump(legacy, open(legacy_path, "w"))
+
     lat, misses, calls = [], 0, 0
     for i in range(start, end - 1):
         for sym in symbols:
             key = f"{sym}|{(ref[i].ts + tf_ms) // 1000}"
-            if key in cache:
+            if key in cache and (not a.compare_legacy or key in legacy):
                 continue
             snap = build_snapshot(sym, a.tf, data[sym][max(0, i + 1 - 240): i + 1], ref[i].ts + tf_ms, flat)
             tr = timed_decide(reflex, snap, a.deadline_ms)
@@ -105,11 +171,11 @@ def cmd_model_backtest(a, s):
                 continue
             lat.append(tr.latency_ms)
             cache[key] = tr.decision.model_dump()
+            if a.compare_legacy:
+                legacy[key] = reflex.last_extra.get("direction_v1")
         if calls and i % 50 == 0:
-            os.makedirs(s.data_dir, exist_ok=True)
-            json.dump(cache, open(cache_path, "w"))
-    os.makedirs(s.data_dir, exist_ok=True)
-    json.dump(cache, open(cache_path, "w"))
+            save()
+    save()
     dec_map = {(k.split("|")[0], int(k.split("|")[1])): v for k, v in cache.items()}
     covered = [i for i in range(start, end - 1)
                if all((sym, (ref[i].ts + tf_ms) // 1000) in dec_map for sym in symbols)]
@@ -118,36 +184,27 @@ def cmd_model_backtest(a, s):
         return 1
     store = PolicyStore(s.policy_dir)
     policy, cal = store.load()
-    r = run_backtest(data, a.tf, ReplayReflex(a.provider, dec_map), policy, covered[0], covered[-1] + 2,
-                     s.paper_balance, s.limits, s.cost, calibrator=cal, horizon=s.horizon_bars)
-    b = buy_and_hold(data["BTC/USDT"], covered[0], covered[-1] + 2, s.cost, s.paper_balance)
-    scored = [d for d in r.decisions if d["outcome"] is not None]
+    lo, hi = covered[0], covered[-1] + 2
+    b = buy_and_hold(data["BTC/USDT"], lo, hi, s.cost, s.paper_balance)
+
+    def replay(name, decisions):
+        r = run_backtest(data, a.tf, ReplayReflex(name, decisions), policy, lo, hi,
+                         s.paper_balance, s.limits, s.cost, calibrator=cal, horizon=s.horizon_bars)
+        return _replay_summary(r, b, policy)
+
     lat.sort()
-    out = {"model": a.provider, "cutoff_used": cutoff, "timeframe": a.tf,
-           "period": [dt.datetime.fromtimestamp(r.start_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
-                      dt.datetime.fromtimestamp(r.end_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M")],
-           "beats_btc_hold": r.total_return > b.total_return,
-           "strategy": r.summary(), "btc_hold": b.summary(),
-           "decisions": len(r.decisions), "scored_directional": len(scored),
-           "brier": round(brier_score([d["p"] for d in scored], [d["outcome"] for d in scored]), 4) if scored else None,
-           "hit_rate": round(sum(d["outcome"] for d in scored) / len(scored), 3) if scored else None,
-           "reliability": reliability([d["p"] for d in scored], [d["outcome"] for d in scored]) if scored else [],
-           "direction_counts": {k: sum(1 for d in r.decisions if d["direction"] == k) for k in ("long", "short", "neutral")},
+    out = {"model": a.provider, "question": f"direction as yes/no p_up (schema v{SCHEMA_VERSION})",
+           "cutoff_used": cutoff, "timeframe": a.tf, "symbols": symbols, "policy": policy.version,
+           **replay(a.provider, dec_map),
            "new_calls": calls, "misses": misses,
            "latency_ms": {"p50": round(lat[len(lat) // 2]), "p95": round(lat[int(len(lat) * 0.95)]),
                           "max": round(lat[-1])} if lat else None}
-    if not r.trades:
-        out["beats_btc_hold"] = None
-        out["headline"] = (f"NO TRADES: the model never passed the gate, so the strategy stayed flat (0.00%) while "
-                           f"BTC hold returned {b.total_return*100:+.2f}%. Being flat is not evidence of an edge.")
-    else:
-        verdict = "BEATS" if out["beats_btc_hold"] else "DOES NOT BEAT"
-        out["headline"] = (f"{verdict} holding BTC after costs: {r.total_return*100:+.2f}% vs "
-                           f"{b.total_return*100:+.2f}% ({len(r.trades)} trades)")
-    if out["brier"] is not None:
-        out["calibration_note"] = ("Brier above 0.25 means the direction probabilities were less accurate than "
-                                   "always saying 50%." if out["brier"] > 0.25 else
-                                   "Brier below 0.25: better than always saying 50% on this sample.")
+    if a.compare_legacy:
+        old = _legacy_decisions(cache, legacy)
+        needed = {(sym, (ref[i].ts + tf_ms) // 1000) for i in covered for sym in symbols}
+        out["legacy_three_way_same_candles"] = (
+            replay(a.provider, old) if needed <= set(old)   # same model, so the same cutoff guard applies
+            else f"incomplete: {len(needed - set(old))} candles lack a three-way answer")
     print(out["headline"])
     print(json.dumps(out, indent=1))
     if a.out:
@@ -270,6 +327,9 @@ def main(argv=None) -> int:
     x = sub.add_parser("model-backtest", help="replay a decision model on post-cutoff data only")
     x.add_argument("--provider", default="jev", choices=["jev", "haiku"]); x.add_argument("--tf", default="1h")
     x.add_argument("--symbols"); x.add_argument("--deadline-ms", type=float, default=5000.0); x.add_argument("--out")
+    x.add_argument("--compare-legacy", action="store_true",
+                   help="jev only: also ask the old three-way direction question in the same request and "
+                        "replay both on the same candles")
     x.set_defaults(f=cmd_model_backtest)
     x = sub.add_parser("run", help="paper trading loop"); x.add_argument("--once", action="store_true")
     x.add_argument("--poll", type=float, default=60.0); x.set_defaults(f=cmd_run)
