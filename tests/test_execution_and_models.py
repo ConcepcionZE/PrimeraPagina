@@ -6,7 +6,7 @@ import pytest
 
 from conftest import make_book
 from reflexbot.alerts import Alerter
-from reflexbot.calibration import Calibrator, brier_score, direction_outcome, reliability
+from reflexbot.calibration import Calibrator, auc, brier_score, direction_outcome, reliability
 from reflexbot.exchange.paper import CostModel, OrderRejected, PaperBroker, reconcile
 from reflexbot.live_gate import APPROVAL_PHRASE, LiveNotApproved, live_status, require_live_approval
 from reflexbot.reflex.base import ReflexError, concentration, direction_from_p_up, timed_decide
@@ -295,6 +295,22 @@ def test_schema_compiles_per_finalist(tmp_path):
 
 
 # ---------------- calibration ----------------
+
+def test_auc_measures_ranking_not_level():
+    assert auc([0.9, 0.8, 0.2, 0.1], [1, 1, 0, 0]) == 1.0
+    assert auc([0.1, 0.2, 0.8, 0.9], [1, 1, 0, 0]) == 0.0
+    assert auc([0.5, 0.5, 0.5, 0.5], [1, 0, 1, 0]) == 0.5           # ties count half
+    assert auc([0.30, 0.31, 0.29, 0.28], [1, 1, 0, 0]) == 1.0        # low numbers, perfect ranking
+    assert auc([0.5, 0.6], [1, 1]) is None                           # needs both outcomes
+
+
+def test_up_view_puts_longs_above_shorts():
+    from reflexbot.calibration import up_view
+    decisions = [{"direction": "long", "p": 0.7, "outcome": 1}, {"direction": "short", "p": 0.6, "outcome": 1},
+                 {"direction": "neutral", "p": 0.5, "outcome": None}]
+    scores, ups = up_view(decisions)
+    assert scores == [0.7, -0.6] and ups == [1, 0]                   # a right short call means price went down
+
 
 def test_brier_score():
     assert brier_score([1.0, 0.0], [1, 0]) == 0.0

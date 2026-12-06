@@ -1,0 +1,145 @@
+{
+  "model": "jev",
+  "question": "direction as yes/no p_up (schema v2)",
+  "cutoff_used": "2026-10-22",
+  "timeframe": "1h",
+  "symbols": [
+    "BTC/USDT",
+    "ETH/USDT",
+    "SOL/USDT",
+    "BNB/USDT",
+    "LINK/USDT"
+  ],
+  "policy": "v1",
+  "period": [
+    "2026-11-08 16:00",
+    "2026-12-06 02:00"
+  ],
+  "beats_btc_hold": null,
+  "strategy": {
+    "return_pct": 0.0,
+    "max_dd_pct": 0.0,
+    "sharpe": 0.0,
+    "trades": 0,
+    "win_rate_pct": 0.0,
+    "fees": 0.0,
+    "misses": 0,
+    "rejected": 0
+  },
+  "btc_hold": {
+    "return_pct": -42.85,
+    "max_dd_pct": 45.53,
+    "sharpe": -9.0,
+    "trades": 0,
+    "win_rate_pct": 0.0,
+    "fees": 0.0,
+    "misses": 0,
+    "rejected": 0
+  },
+  "decisions": 3290,
+  "scored_directional": 3061,
+  "brier": 0.2442,
+  "hit_rate": 0.557,
+  "reliability": [
+    {
+      "bin": "0.4-0.6",
+      "n": 2469,
+      "mean_p": 0.5476630214661806,
+      "hit_rate": 0.5455650060753341
+    },
+    {
+      "bin": "0.6-0.8",
+      "n": 592,
+      "mean_p": 0.616570945945946,
+      "hit_rate": 0.606418918918919
+    }
+  ],
+  "auc_direction": 0.489,
+  "share_of_directional_calls_followed_by_up": 0.379,
+  "direction_counts": {
+    "long": 656,
+    "short": 2458,
+    "neutral": 176
+  },
+  "max_p_long": 0.58,
+  "long_calls_above_entry_threshold": 0,
+  "entries": 0,
+  "headline": "NO TRADES: the model never passed the gate, so the strategy stayed flat (0.00%) while BTC hold returned -42.85%. Being flat is not evidence of an edge.",
+  "calibration_note": "Brier below 0.25: better than always saying 50% on this sample.",
+  "new_calls": 5,
+  "misses": 0,
+  "latency_ms": {
+    "p50": 227,
+    "p95": 434,
+    "max": 434
+  },
+  "legacy_three_way_same_candles": {
+    "period": [
+      "2026-11-08 16:00",
+      "2026-12-06 02:00"
+    ],
+    "beats_btc_hold": null,
+    "strategy": {
+      "return_pct": 0.0,
+      "max_dd_pct": 0.0,
+      "sharpe": 0.0,
+      "trades": 0,
+      "win_rate_pct": 0.0,
+      "fees": 0.0,
+      "misses": 0,
+      "rejected": 0
+    },
+    "btc_hold": {
+      "return_pct": -42.85,
+      "max_dd_pct": 45.53,
+      "sharpe": -9.0,
+      "trades": 0,
+      "win_rate_pct": 0.0,
+      "fees": 0.0,
+      "misses": 0,
+      "rejected": 0
+    },
+    "decisions": 3290,
+    "scored_directional": 2081,
+    "brier": 0.2465,
+    "hit_rate": 0.572,
+    "reliability": [
+      {
+        "bin": "0.2-0.4",
+        "n": 116,
+        "mean_p": 0.37586206896551727,
+        "hit_rate": 0.5
+      },
+      {
+        "bin": "0.4-0.6",
+        "n": 1360,
+        "mean_p": 0.4898161764705882,
+        "hit_rate": 0.5602941176470588
+      },
+      {
+        "bin": "0.6-0.8",
+        "n": 602,
+        "mean_p": 0.657093023255814,
+        "hit_rate": 0.6129568106312292
+      },
+      {
+        "bin": "0.8-1.0",
+        "n": 3,
+        "mean_p": 0.8000000000000002,
+        "hit_rate": 0.6666666666666666
+      }
+    ],
+    "auc_direction": 0.502,
+    "share_of_directional_calls_followed_by_up": 0.381,
+    "direction_counts": {
+      "long": 378,
+      "short": 1749,
+      "neutral": 1163
+    },
+    "max_p_long": 0.62,
+    "long_calls_above_entry_threshold": 0,
+    "entries": 0,
+    "headline": "NO TRADES: the model never passed the gate, so the strategy stayed flat (0.00%) while BTC hold returned -42.85%. Being flat is not evidence of an edge.",
+    "calibration_note": "Brier below 0.25: better than always saying 50% on this sample."
+  }
+}

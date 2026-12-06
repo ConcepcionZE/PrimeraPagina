@@ -16,6 +16,44 @@ def brier_score(probs: list[float], outcomes: list[int]) -> float:
     return sum((p - o) ** 2 for p, o in zip(probs, outcomes)) / len(probs)
 
 
+def auc(scores: list[float], labels: list[int]) -> float | None:
+    """Area under the ROC curve: the chance a random up-move got a higher score than a random down-move.
+
+    0.5 is a coin; it ignores the overall level, so a model that only leans the way the whole
+    period went scores 0.5 even when its Brier looks fine. None if only one outcome occurred.
+    """
+    pairs = sorted(zip(scores, labels))
+    n_pos = sum(1 for _, y in pairs if y == 1)
+    n_neg = len(pairs) - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return None
+    rank_sum, i = 0.0, 0
+    while i < len(pairs):                       # average ranks across ties
+        j = i
+        while j < len(pairs) and pairs[j][0] == pairs[i][0]:
+            j += 1
+        avg_rank = (i + 1 + j) / 2
+        rank_sum += avg_rank * sum(1 for k in range(i, j) if pairs[k][1] == 1)
+        i = j
+    return (rank_sum - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
+
+
+def up_view(decisions: list[dict]) -> tuple[list[float], list[int]]:
+    """Directional decisions as (score for 'price goes up', did it go up). Neutral ones are skipped.
+
+    Score is +p for a long call and -p for a short call, so strong longs rank highest and strong
+    shorts lowest whatever the number of answer options was.
+    """
+    scores, ups = [], []
+    for d in decisions:
+        if d["outcome"] is None or d["direction"] not in ("long", "short"):
+            continue
+        long_ = d["direction"] == "long"
+        scores.append(d["p"] if long_ else -d["p"])
+        ups.append(int(d["outcome"]) if long_ else 1 - int(d["outcome"]))
+    return scores, ups
+
+
 def reliability(probs: list[float], outcomes: list[int], bins: int = 5) -> list[dict]:
     rows = []
     for i in range(bins):

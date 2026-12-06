@@ -69,11 +69,13 @@ def cmd_backtest(a, s):
 
 def _replay_summary(r, b, policy) -> dict:
     """Headline first: does the replayed strategy beat holding BTC after costs?"""
-    from .calibration import brier_score, reliability
+    from .calibration import auc, brier_score, reliability, up_view
 
     scored = [d for d in r.decisions if d["outcome"] is not None]
     ps, ys = [d["p"] for d in scored], [d["outcome"] for d in scored]
     longs = [d for d in r.decisions if d["direction"] == "long"]
+    up_scores, ups = up_view(r.decisions)
+    share_up = sum(ups) / len(ups) if ups else None
     out = {"period": [dt.datetime.fromtimestamp(r.start_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
                       dt.datetime.fromtimestamp(r.end_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M")],
            "beats_btc_hold": r.total_return > b.total_return,
@@ -82,6 +84,9 @@ def _replay_summary(r, b, policy) -> dict:
            "brier": round(brier_score(ps, ys), 4) if scored else None,
            "hit_rate": round(sum(ys) / len(ys), 3) if scored else None,
            "reliability": reliability(ps, ys) if scored else [],
+           # Discrimination, independent of which way the whole period went. 0.5 = coin.
+           "auc_direction": None if auc(up_scores, ups) is None else round(auc(up_scores, ups), 3),
+           "share_of_directional_calls_followed_by_up": None if share_up is None else round(share_up, 3),
            "direction_counts": {k: sum(1 for d in r.decisions if d["direction"] == k) for k in ("long", "short", "neutral")},
            "max_p_long": round(max((d["p"] for d in longs), default=0.0), 3),
            "long_calls_above_entry_threshold": sum(1 for d in longs if d["p_cal"] > policy.min_direction_confidence),

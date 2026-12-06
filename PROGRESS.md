@@ -1,14 +1,16 @@
 # PROGRESS
 
-Leer este archivo primero en cada sesión nueva. Última actualización: 2026-11-10.
+Leer este archivo primero en cada sesión nueva. Última actualización: 2026-12-06.
 
 ## Estado en una línea
 Sistema completo en **paper**, probado de punta a punta con Kraken y Jev reales. Ninguna estrategia supera
-todavía a mantener BTC. Live bloqueado a la espera de tu aprobación.
+todavía a mantener BTC. La dirección ya se pregunta como sí/no (opción A), pero Jev sigue sin distinguir subidas
+de bajadas (AUC 0,489), así que el sistema no opera. Las seis tesis de investigación quedaron invalidadas en la
+caída de noviembre y diciembre. Live bloqueado a la espera de tu aprobación.
 
 ## Qué está hecho
 
-### Implementado y probado (75 pruebas automáticas, `python -m pytest -q`)
+### Implementado y probado (84 pruebas automáticas, `python -m pytest -q`)
 | Parte | Rutas |
 |---|---|
 | Motor de estado causal y chequeos de salud de datos | `src/reflexbot/state_engine.py` |
@@ -27,11 +29,12 @@ todavía a mantener BTC. Live bloqueado a la espera de tu aprobación.
 | Qué | Resultado |
 |---|---|
 | Datos de Kraken por ccxt (velas, libro, hora) | Funciona |
-| Jev (`api.typesafe.ai`) | 3 143 decisiones, 0 fallos, p50 191 ms |
+| Jev (`api.typesafe.ai`) | 6 438 llamadas en dos ventanas, 0 fallos, p50 unos 190 ms |
 | Ciclo de paper completo (`run --once`) | 3 decisiones, 0 órdenes (Jev bajista y con poca confianza) |
 | Backtests walk-forward de reglas (4 h y diario) | Ver `docs/REVIEW.md` |
-| Replay de Jev posterior a su corte (1 h, 7 símbolos) | Ver `docs/REVIEW.md` |
-| Recolector de investigación | `data/research/snapshot_2026-11-10T1705Z.json` |
+| Replay de Jev posterior a su corte (1 h, 7 símbolos, tres opciones) | 0 operaciones; ver `docs/REVIEW.md` |
+| Replay de Jev con la pregunta sí/no y la vieja en la misma llamada (1 h, 5 símbolos, 2026-11-08 a 12-06) | 0 operaciones; BTC −42,85 %; AUC 0,489 y 0,502; ver `docs/REVIEW.md` |
+| Recolector de investigación | `data/research/snapshot_2026-11-10T1705Z.json` y `snapshot_2026-12-06T0252Z.json` |
 | Revisión nocturna sobre el diario real | Corre; sin propuesta (faltan decisiones resueltas) |
 
 ### Simulado (no es real)
@@ -54,12 +57,21 @@ todavía a mantener BTC. Live bloqueado a la espera de tu aprobación.
 | Universo más amplio (AAVE, UNI, HYPE…) | Que aceptes USD como moneda de cotización; Kraken casi no tiene pares USDT. |
 
 ## Qué sigue
-1. Desplegar el paper en un servidor (`docs/RUNBOOK.md`) y dejarlo 30 días.
-2. Decidir qué hacer con el hallazgo principal: con los umbrales de partida, Jev nunca dispara una entrada.
-   Opciones: cambiar la pregunta de dirección a sí/no (dos opciones), o que el REFLEX deje de predecir dirección.
-3. Rehacer el replay de Jev cuando haya 60 días o más posteriores a su corte y más de un régimen.
-4. Añadir funding y contexto entre activos al snapshot y medir si mejora el Brier (fuera de muestra).
-5. Verificar concentración de tenedores y calendarios de desbloqueo con fuentes primarias.
+1. **Decisión del dueño: qué juzga el REFLEX.** La opción A (sí/no) ya se probó y no cambió nada. Quedan tres
+   caminos:
+   - a. Enriquecer el snapshot (funding, BTC como referencia para las altcoins, contexto entre activos) y volver
+     a medir fuera de muestra. Son otras ~3 300 llamadas a Jev, y es la única hipótesis que podría cambiar el
+     resultado sin cambiar de modelo.
+   - b. Que el REFLEX deje de predecir dirección: la dirección la dan reglas en código y Jev juzga solo la
+     calidad del setup, el flujo tóxico y el riesgo. Las reglas tampoco superan a BTC todavía (4 operaciones).
+   - c. Desplegar tal cual como prueba de estabilidad. No operará.
+2. **Régimen efectivo = el peor entre el de Jev y uno calculado en código**, igual que ya se hace con
+   `risk_state`. Jev marcó la caída del 43 % como `mean_reverting`. Hace falta que el dueño fije la regla de
+   `crisis` en código antes de implementarlo.
+3. Desplegar el paper en un servidor (`docs/RUNBOOK.md`). Con la configuración actual solo probaría estabilidad.
+4. Investigar largos nuevos solo cuando se cumplan los criterios de `docs/RESEARCH.md`. Hoy no hay tesis vigentes.
+5. Rehacer el replay de Jev cuando haya datos de otro tipo de mercado, no solo ventas generalizadas.
+6. Verificar concentración de tenedores y calendarios de desbloqueo con fuentes primarias.
 
 ## Registro de decisiones
 
@@ -88,3 +100,5 @@ todavía a mantener BTC. Live bloqueado a la espera de tu aprobación.
 | 2026-12-06 | Las seis tesis quedan invalidadas y sus niveles no se mueven | Las seis cerraron debajo de su nivel entre el 20 nov y el 4 dic; bajar el nivel sería reescribir una tesis fallida |
 | 2026-12-06 | Una tesis invalidada ya no revive si el precio vuelve a subir | Antes el código solo miraba el precio actual: una tesis rota podía volver a habilitar entradas sola |
 | 2026-12-06 | No cambié la regla de `crisis` del clasificador de régimen pese a quedarse corta | Ajustarla después de ver un solo dato sería sobreajuste; queda anotada como debilidad |
+| 2026-12-06 | El informe de `model-backtest` incluye AUC además de Brier y acierto | En un mercado que va en una sola dirección, Brier y acierto premian inclinarse hacia ese lado; el AUC mide si el modelo distingue momentos |
+| 2026-12-06 | No bajé el umbral de 0,80 tras el resultado | Con AUC de 0,489 ningún umbral separa buenas entradas de malas; bajarlo solo multiplicaría costos |

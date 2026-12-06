@@ -1,7 +1,82 @@
 # Resultados y revisión final (fase 5)
 
-Fecha: 2026-11-10. Todos los números salen de ejecuciones reales de este repositorio; los archivos están en
-`data/research/`.
+Todos los números salen de ejecuciones reales de este repositorio; los archivos están en `data/research/`.
+
+# Actualización del 2026-12-06: dirección como pregunta de sí/no (opción A)
+
+## Lo primero: sigue sin superar a mantener BTC, y la opción A no resolvió el problema
+
+| Prueba | Periodo (UTC) | Estrategia | Mantener BTC | Operaciones | Veredicto |
+|---|---|---|---|---|---|
+| Jev, pregunta sí/no (v2), velas de 1 h, 5 símbolos | 2026-11-08 16:00 a 2026-12-06 02:00 | 0,00 % | −42,85 % | 0 | Sin operaciones: no es evidencia |
+| Jev, pregunta vieja de tres opciones (v1), mismas velas y misma llamada | igual | 0,00 % | −42,85 % | 0 | Sin operaciones: no es evidencia |
+
+Los 5 símbolos son BTC y los cuatro finalistas de mayor capitalización (ETH, SOL, BNB, LINK). Todo el periodo es
+posterior al corte supuesto de Jev (2026-10-22). Comisiones y slippage incluidos.
+Archivos: `backtest_jev_1h_yesno_2026-12-06.json` (resultado) y
+`jev_decisions_1h_yesno_2026-11-08_to_2026-12-06.json` (las 3 295 respuestas, para repetir el análisis sin
+nuevas llamadas). Se reproduce con
+`python -m reflexbot model-backtest --provider jev --tf 1h --symbols BTC/USDT,ETH/USDT,SOL/USDT,BNB/USDT,LINK/USDT --compare-legacy`.
+
+## Las dos preguntas sobre las mismas velas
+
+| Medida | Sí/no (v2) | Tres opciones (v1) |
+|---|---|---|
+| Respuestas | 3 290 | 3 290 |
+| Probabilidad máxima a favor de subir | 0,58 | 0,62 |
+| Llamadas `long` por encima de 0,80 | 0 | 0 |
+| Llamadas `long` / `short` / `neutral` | 656 / 2 458 / 176 | 378 / 1 749 / 1 163 |
+| Brier (decir siempre 50 % da 0,25) | 0,2442 | 0,2465 |
+| Acierto direccional | 55,7 % | 57,2 % |
+| AUC: distingue subidas de bajadas (0,50 = moneda) | 0,489 | 0,502 |
+| Ventanas de 12 h que subieron tras una llamada direccional | 37,9 % | 38,1 % |
+
+En la pregunta de sí/no, `p_up` nunca salió del rango 0,28 a 0,58.
+
+## Lectura
+
+1. **La opción A no resolvió el problema.** Cambiar el formato de la pregunta no cambió lo que Jev sabe. Con dos
+   opciones el 0,80 sigue igual de lejos: la respuesta más alcista fue 0,58.
+2. **El 55,7 % de acierto y el Brier por debajo de 0,25 engañan.** Jev se inclinó a la baja en casi todas las
+   velas (2 458 de 3 290 llamadas `short`) en un periodo en que solo el 38 % de las ventanas de 12 h subió.
+   Decir siempre "baja" habría acertado alrededor del 62 %, más que Jev.
+3. **No distingue momentos.** Un AUC de 0,489 significa que sus respuestas más alcistas no anticiparon más
+   subidas que las más bajistas. Con las dos preguntas es una moneda.
+4. **Bajar el umbral no lo arregla.** Sin capacidad de distinguir, ningún umbral separa buenas entradas de
+   malas. Solo cambiaría cuántas veces se pagan 0,52 % de costos de ida y vuelta.
+5. **El régimen de Jev no vio la caída.** En una caída del 43 % marcó `mean_reverting` en 3 042 de 3 295 velas
+   y `crisis` en solo 27. El sistema igual se mantuvo fuera porque `reflex_confidence` nunca llegó a 0,60 y la
+   pausa estuvo activa en el 100 % de las velas. Pero la protección por `crisis` depende hoy del juicio de Jev.
+6. **Como infraestructura sigue impecable:** 0 fallos en 3 295 llamadas; latencia p50 189 ms, p95 244 ms,
+   máximo 731 ms, con plazo de 2 000 ms. En esta prueba cada llamada llevaba las dos preguntas, así que en
+   producción la latencia debería ser igual o menor.
+
+## Evidencia acumulada sobre Jev como pronosticador de dirección
+
+| Ventana | Pregunta | Respuestas | Acierto | Brier | Llamadas > 0,80 |
+|---|---|---|---|---|---|
+| 2026-10-22 a 2026-11-10, 7 símbolos | tres opciones | 3 143 | 49,5 % | 0,2605 | 0 |
+| 2026-11-08 a 2026-12-06, 5 símbolos | tres opciones | 3 290 | 57,2 % | 0,2465 | 0 |
+| 2026-11-08 a 2026-12-06, 5 símbolos | sí/no | 3 290 | 55,7 % | 0,2442 | 0 |
+
+Las dos ventanas solo se solapan unas 50 horas. Ambas son ventas generalizadas, así que sigue siendo un solo
+tipo de mercado.
+
+## Qué cambia en "qué puede estar mal"
+
+- **El punto 1 (la premisa) gana peso.** Dos ventanas y dos formatos de pregunta dan lo mismo: Jev no
+  distingue la dirección a 12 horas con este snapshot.
+- **El punto 5 queda descartado como causa principal.** El formato de tres opciones no era lo que impedía
+  operar.
+- **Sigue abierto el punto 4 (el diseño del estado).** Puede que el snapshot no le dé a Jev lo que necesita.
+  Es la única hipótesis que podría cambiar el resultado sin cambiar de modelo.
+- **Nuevo:** el horizonte de 12 velas se solapa y los cinco símbolos se mueven juntos. Las 3 290 respuestas
+  equivalen a muchas menos observaciones independientes, quizá un par de cientos. La conclusión "no distingue"
+  es firme para este periodo, pero no para siempre.
+- **Nuevo:** el clasificador de régimen de la capa de investigación etiquetó la caída como `risk_off` y no como
+  `crisis`, porque las stablecoins cayeron 4,48 % y la regla pide 5 %. No lo ajusté después de ver el dato.
+
+# Revisión original del 2026-11-10
 
 ## Lo primero: ninguna estrategia supera a mantener BTC
 
