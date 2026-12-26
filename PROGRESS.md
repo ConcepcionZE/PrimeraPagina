@@ -102,3 +102,7 @@ caída de noviembre y diciembre. Live bloqueado a la espera de tu aprobación.
 | 2026-12-06 | No cambié la regla de `crisis` del clasificador de régimen pese a quedarse corta | Ajustarla después de ver un solo dato sería sobreajuste; queda anotada como debilidad |
 | 2026-12-06 | El informe de `model-backtest` incluye AUC además de Brier y acierto | En un mercado que va en una sola dirección, Brier y acierto premian inclinarse hacia ese lado; el AUC mide si el modelo distingue momentos |
 | 2026-12-06 | No bajé el umbral de 0,80 tras el resultado | Con AUC de 0,489 ningún umbral separa buenas entradas de malas; bajarlo solo multiplicaría costos |
+
+## Aparte: indicador para MetaTrader 5
+`mt5/` contiene un indicador MQL5 independiente del agente (ruptura de rango por franjas de Nueva York). Guía en
+`mt5/README.md`. No comparte código ni riesgo con `src/reflexbot`.
