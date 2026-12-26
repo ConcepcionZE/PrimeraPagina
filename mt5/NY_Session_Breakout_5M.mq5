@@ -1481,7 +1481,7 @@ void DrawPanel(const datetime now)
 
    // Pixel metrics come from the font itself so the panel also fits on high-DPI screens
    uint w=0,h=0;
-   TextSetFont("Consolas",-10*InpLogFontSize);
+   TextSetFont("Consolas",-10*InpLogFontSize,0);
    TextGetSize("0000000000",w,h);
    int charW10=(int)w;
    int rowH=(int)h+3;
