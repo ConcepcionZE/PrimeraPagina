@@ -10,11 +10,25 @@ partir de la descripción, las notas de versión y el gráfico de ejemplo. No co
 
 ## Instalar
 
-1. En MT5: **Archivo → Abrir carpeta de datos** → `MQL5` → `Indicators`.
-2. Copia ahí `NY_Session_Breakout_5M.mq5`.
-3. Ábrelo con doble clic (se abre MetaEditor) y pulsa **F7** para compilar.
-4. En MT5, abre un gráfico de **M5** y arrastra el indicador desde el **Navegador → Indicadores**.
-5. Mira arriba a la izquierda: **"Nueva York HH:MM" debe coincidir con la hora real de Nueva York.** Si no
+**Automático (Windows).** Descarga `Instalar_en_MT5.bat` y `NY_Session_Breakout_5M.mq5` en la misma carpeta y haz
+doble clic en el `.bat`. El instalador:
+
+1. Busca tu MetaTrader 5. Si tienes varios, te pregunta en cuál.
+2. Crea la carpeta `MQL5\Indicators\NY_Session_Breakout` y copia ahí el indicador.
+3. Lo compila con tu MetaEditor y te dice si salió bien. Si hay errores, copia el informe al portapapeles.
+
+No usa internet ni permisos de administrador, y no borra archivos tuyos: si había una versión distinta, la guarda con
+su fecha. Windows puede avisar de que el editor es desconocido, porque el archivo no lleva firma digital.
+
+**A mano.** En MT5, **Archivo → Abrir carpeta de datos** → `MQL5` → `Indicators`. Crea la carpeta
+`NY_Session_Breakout`, copia dentro el `.mq5`, ábrelo con doble clic y pulsa **F7** en MetaEditor.
+
+**Después, en MT5:**
+
+1. Abre un gráfico de **M5**.
+2. En el **Navegador** (Ctrl+N), clic derecho en **Indicadores → Actualizar**, abre la carpeta
+   `NY_Session_Breakout` y arrastra el indicador al gráfico.
+3. Mira arriba a la izquierda: **"Nueva York HH:MM" debe coincidir con la hora real de Nueva York.** Si no
    coincide, cambia "Zona horaria del broker". Con la hora mal, todo lo demás sale mal.
 
 El indicador necesita MT5 de escritorio. La app móvil de MT5 no admite indicadores propios, pero sí puede recibir
@@ -55,8 +69,16 @@ los avisos (activa "Notificación al móvil" y pon tu MetaQuotes ID en Herramien
 
 ## Qué se comprobó y qué falta
 
-**Falta:** compilarlo en MetaEditor y verlo en un gráfico real. No fue posible en el entorno donde se escribió. Si
-F7 muestra algún error, hace falta el texto exacto para corregirlo.
+**Falta:** compilarlo en MetaEditor y verlo en un gráfico real, y probar el instalador en un Windows con MetaTrader. No
+fue posible en el entorno donde se escribió. Si aparece algún error, hace falta el texto exacto para corregirlo.
+
+**Comprobado contra la referencia oficial de MQL5:** las 56 funciones y 71 constantes de la plataforma que usa el
+indicador existen, y cada llamada lleva el número correcto de argumentos. Esta revisión encontró una incompleta
+(`TextSetFont`) que impedía compilar la primera versión; ya está corregida.
+
+**Comprobado en el instalador:** 16 situaciones con carpetas de MT5 y un MetaEditor simulados (varios MT5, ninguno,
+portátil, errores de compilación, MetaEditor ya abierto o sin respuesta). Se ejecutó con PowerShell 7.4; con la 5.1,
+la que trae Windows, solo se comprobó que existen los comandos y opciones que usa.
 
 **Comprobado** traduciendo el código a C++ y ejecutándolo contra un MT5 simulado:
 
@@ -80,4 +102,6 @@ Nada de esto demuestra que la estrategia sea rentable.
 
 ## Leerlo desde un Expert Advisor
 
-`CopyBuffer` sobre `iCustom`: 0 = BUY, 1 = SELL, 2 = entrada, 3 = stop, 4 = objetivo. Sin señal, `EMPTY_VALUE`.
+El nombre incluye la carpeta: `iCustom(_Symbol, PERIOD_M5, "NY_Session_Breakout\\NY_Session_Breakout_5M")`.
+
+`CopyBuffer`: 0 = BUY, 1 = SELL, 2 = entrada, 3 = stop, 4 = objetivo. Sin señal, `EMPTY_VALUE`.

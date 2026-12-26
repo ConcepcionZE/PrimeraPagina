@@ -105,4 +105,5 @@ caída de noviembre y diciembre. Live bloqueado a la espera de tu aprobación.
 
 ## Aparte: indicador para MetaTrader 5
 `mt5/` contiene un indicador MQL5 independiente del agente (ruptura de rango por franjas de Nueva York). Guía en
-`mt5/README.md`. No comparte código ni riesgo con `src/reflexbot`.
+`mt5/README.md`; `mt5/Instalar_en_MT5.bat` lo copia y compila en el MT5 del usuario. No comparte código ni riesgo con
+`src/reflexbot`. Pendiente: que el usuario confirme la compilación en su MetaEditor.
