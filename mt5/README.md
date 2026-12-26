@@ -53,6 +53,24 @@ los avisos (activa "Notificación al móvil" y pon tu MetaQuotes ID en Herramien
   oportunidad solo vale mientras el rango siga vigente.
 - **No incluido:** perfiles Lite/PRO, que solo existen por los límites de TradingView.
 
+## Qué se comprobó y qué falta
+
+**Falta:** compilarlo en MetaEditor y verlo en un gráfico real. No fue posible en el entorno donde se escribió. Si
+F7 muestra algún error, hace falta el texto exacto para corregirlo.
+
+**Comprobado** traduciendo el código a C++ y ejecutándolo contra un MT5 simulado:
+
+- Operación de ejemplo del autor (oro, 16 de diciembre, 07:00): misma dirección, entrada, stop, objetivos, hora de
+  salida, zona y aviso.
+- 25 operaciones de su registro publicado, con precios de oro de Kraken: 22 coinciden en dirección y resultado. Las
+  otras 3 no; la fuente de precios es distinta.
+- Un segundo motor escrito aparte en Python: 72 configuraciones y 18.121 operaciones sin diferencias (sin zonas de
+  valor).
+- Simulación en vivo contra historial: mismas operaciones en 4 configuraciones.
+- Cambios de horario de Nueva York y Europa, de 2010 a 2031.
+
+Nada de esto demuestra que la estrategia sea rentable.
+
 ## Límites del registro
 
 - Supone que entras exactamente en el nivel. No descuenta spread, comisión ni deslizamiento.

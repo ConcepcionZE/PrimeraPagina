@@ -261,6 +261,7 @@ bool           g_tfOK        = false;
 bool           g_built       = false;
 bool           g_needBuild   = true;
 int            g_buildTries  = 0;
+datetime       g_lastTry     = 0;
 int            g_buildId     = 0;    // Identifies the current set of trade records
 datetime       g_builtAt     = 0;    // Local time of the last full build
 datetime       g_m1First     = 0;    // First M1 bar known at the last build
@@ -393,8 +394,9 @@ bool ResolveServerTZ(void)
 string TzText(const datetime utc)
   {
    int off=ServerOffset(utc,g_tzMode,g_tzFixedSec);
-   string s=StringFormat("GMT%s%d",(off<0 ? "-" : "+"),(int)(MathAbs(off)/3600));
-   int m=(int)(MathAbs(off)%3600)/60;
+   int size=(off<0 ? -off : off);
+   string s=StringFormat("GMT%s%d",(off<0 ? "-" : "+"),size/3600);
+   int m=(size%3600)/60;
    if(m!=0)
       s+=StringFormat(":%02d",m);
    if(g_tzMode==TZ_US_DST)
@@ -1091,8 +1093,11 @@ bool UpdateSession(SSession &s,const datetime now,const bool live)
         }
       if(now<s.tOpen)
          return(s.rev!=rev);
+      // MT5 can fail to deliver bars for a moment. Retry before deciding that the market was closed.
+      if(n<=0 && now<s.tOpen+120)
+         return(s.rev!=rev);
       // No quotes before the slot (weekend, holiday, daily break) or a flat range: nothing to break
-      if(n<=0 || s.hi-s.lo<2.0*g_tick-g_eps)
+      if(s.hi-s.lo<2.0*g_tick-g_eps)
         {
          s.phase=PH_DONE;
          s.rev++;
@@ -1626,7 +1631,9 @@ void BuildAll(void)
    // MT5 downloads other timeframes in the background: wait for them, but not forever
    if(!DataReady())
      {
-      g_buildTries++;
+      if(TimeLocal()!=g_lastTry)       // One try per second, no matter how fast the ticks arrive
+         g_buildTries++;
+      g_lastTry=TimeLocal();
       if(g_buildTries<30)
          return;
      }
@@ -1837,9 +1844,12 @@ void OnTimer(void)
    if(InpServerTZ==TZ_AUTO && local%30==0 && ResolveServerTZ())
       g_needBuild=true;
    // Older M1 history keeps arriving for a while after the first load
-   if(g_built && !g_needBuild && InpUseM1 && local-g_builtAt>=5 && local-g_builtAt<=120 &&
-      (datetime)SeriesInfoInteger(_Symbol,PERIOD_M1,SERIES_FIRSTDATE)<g_m1First)
-      g_needBuild=true;
+   if(g_built && !g_needBuild && InpUseM1 && local-g_builtAt>=5 && local-g_builtAt<=120)
+     {
+      datetime first=(datetime)SeriesInfoInteger(_Symbol,PERIOD_M1,SERIES_FIRSTDATE);
+      if(first>0 && (g_m1First==0 || first<g_m1First))
+         g_needBuild=true;
+     }
    if(g_needBuild)
       BuildAll();
    DrawStatus();
